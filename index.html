@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>府中市 ごみの日</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic', sans-serif;
+    background: #f5f5f5;
+    min-height: 100vh;
+  }
+  header {
+    background: #1a6bbf;
+    color: white;
+    padding: 16px;
+    text-align: center;
+  }
+  header h1 { font-size: 1.2rem; font-weight: bold; }
+
+  .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+  /* 地域選択 */
+  .section-label {
+    font-size: 0.75rem;
+    color: #666;
+    margin-bottom: 6px;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+  }
+  .area-select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background: white;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    cursor: pointer;
+  }
+  .area-select:focus { outline: none; border-color: #1a6bbf; }
+
+  /* 日付ナビ */
+  .date-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .nav-btn {
+    flex: 0 0 44px;
+    height: 44px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background: white;
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .nav-btn:active { background: #e8e8e8; }
+  .date-display {
+    flex: 1;
+    text-align: center;
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    padding: 10px;
+    cursor: pointer;
+  }
+  .date-display .date-main { font-size: 1.1rem; font-weight: bold; }
+  .date-display .date-weekday { font-size: 0.8rem; color: #666; }
+  .today-btn {
+    flex: 0 0 56px;
+    height: 44px;
+    border: 1px solid #1a6bbf;
+    border-radius: 8px;
+    background: white;
+    color: #1a6bbf;
+    font-size: 0.85rem;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .today-btn:active { background: #e8f0fb; }
+
+  /* ごみ種別カード */
+  .gomi-list { margin-top: 20px; }
+  .gomi-card {
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    font-size: 1rem;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .gomi-card .icon { font-size: 1.4rem; }
+  .empty-msg {
+    text-align: center;
+    color: #999;
+    padding: 40px 0;
+    font-size: 0.95rem;
+  }
+  .empty-msg .big { font-size: 2.5rem; display: block; margin-bottom: 8px; }
+
+  /* 日付が今日 */
+  .date-display.is-today { border-color: #1a6bbf; }
+  .date-display.is-today .date-main { color: #1a6bbf; }
+
+  /* 日付が過去 */
+  .date-display.is-past .date-main { color: #999; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>府中市 ごみの日</h1>
+</header>
+
+<div class="container">
+  <div class="section-label">地域を選択</div>
+  <select class="area-select" id="areaSelect"></select>
+
+  <div class="date-nav">
+    <button class="nav-btn" id="prevBtn">‹</button>
+    <div class="date-display" id="dateDisplay">
+      <div class="date-main" id="dateMain"></div>
+      <div class="date-weekday" id="dateWeekday"></div>
+    </div>
+    <button class="nav-btn" id="nextBtn">›</button>
+    <button class="today-btn" id="todayBtn">今日</button>
+  </div>
+
+  <div class="gomi-list" id="gomiList"></div>
+</div>
+
+<script>
+// ===== 地域一覧 =====
+const AREAS = {
+  A1: '府中町1・2丁目、宮西町、宮町',
+  A2: '本町、南町、矢崎町',
+  A3: '分梅町、四谷',
+  A4: '片町、寿町、住吉町',
+  B1: '幸町、天神町4丁目、府中町3丁目、緑町1・3丁目、若松町1・2丁目',
+  B2: '栄町3丁目、浅間町2・3・4丁目、晴見町、若松町3・4丁目',
+  B3: '新町1丁目、浅間町1丁目、天神町1・2・3丁目、紅葉丘、若松町5丁目',
+  B4: '朝日町、栄町1・2丁目、新町2・3丁目、多磨町',
+  C1: '東芝町、日鋼町、美好町',
+  C2: '北山町、武蔵台',
+  C3: '西原町、本宿町',
+  C4: '西府町、日新町',
+  D1: '小柳町、八幡町1丁目、緑町2丁目',
+  D2: '押立町、車返団地、白糸台5丁目、八幡町2・3丁目',
+  D3: '清水が丘1・2丁目、白糸台1・2・3・4・6丁目',
+  D4: '是政、清水が丘3丁目、日吉町',
+};
+
+// ===== スケジュールデータ =====
+// weekdays: 0=日,1=月,2=火,3=水,4=木,5=金,6=土
+// nthWeek: []＝毎週, [1,3]＝第1・3週のみ, [1,3,5]＝第1・3・5週
+// ※第5週が存在する月は第1週と同じ扱い
+const _A = [  // A1〜A4共通（A4は未検証、A1〜A3と同パターンで暫定）
+  { type: '燃えるごみ',  weekdays: [2, 5], nthWeek: [] },
+  { type: '燃えないごみ', weekdays: [4],    nthWeek: [1, 3, 5] },
+  { type: 'ペットボトル', weekdays: [4],    nthWeek: [2, 4] },
+  { type: '古紙・古布',  weekdays: [3],    nthWeek: [] },
+  { type: '資源ごみ',    weekdays: [0],    nthWeek: [] },
+];
+const _B1 = [
+  { type: '燃えるごみ',  weekdays: [0, 1, 4], nthWeek: [] },
+  { type: '資源ごみ',    weekdays: [2],    nthWeek: [] },
+  { type: '古紙・古布',  weekdays: [3],    nthWeek: [] },
+  { type: '燃えないごみ', weekdays: [5],    nthWeek: [2, 4] },
+  { type: 'ペットボトル', weekdays: [6],    nthWeek: [1, 3, 5] },
+];
+const _B234 = [
+  { type: '燃えるごみ',  weekdays: [0, 4], nthWeek: [] },
+  { type: '資源ごみ',    weekdays: [2],    nthWeek: [] },
+  { type: '古紙・古布',  weekdays: [3],    nthWeek: [] },
+  { type: '燃えないごみ', weekdays: [5],    nthWeek: [2, 4] },
+  { type: 'ペットボトル', weekdays: [6],    nthWeek: [1, 3, 5] },
+];
+const _C = [
+  { type: '燃えるごみ',  weekdays: [2, 5], nthWeek: [] },
+  { type: '資源ごみ',    weekdays: [4],    nthWeek: [] },
+  { type: '古紙・古布',  weekdays: [3],    nthWeek: [] },
+  { type: 'ペットボトル', weekdays: [0],    nthWeek: [1, 3, 5] },
+  { type: '燃えないごみ', weekdays: [0],    nthWeek: [2, 4] },
+];
+const _D123 = [
+  { type: '燃えるごみ',  weekdays: [0, 4], nthWeek: [] },
+  { type: '資源ごみ',    weekdays: [5],    nthWeek: [] },
+  { type: '古紙・古布',  weekdays: [3],    nthWeek: [] },
+  { type: 'ペットボトル', weekdays: [2],    nthWeek: [1, 3, 5] },
+  { type: '燃えないごみ', weekdays: [2],    nthWeek: [2, 4] },
+];
+const _D4 = [
+  { type: '燃えるごみ',  weekdays: [0, 4], nthWeek: [] },
+  { type: '資源ごみ',    weekdays: [5],    nthWeek: [] },
+  { type: '古紙・古布',  weekdays: [3],    nthWeek: [] },
+  { type: 'ペットボトル', weekdays: [2],    nthWeek: [1, 3, 5] },
+  { type: '燃えないごみ', weekdays: [1],    nthWeek: [1, 3, 5] },
+];
+const SCHEDULES = {
+  A1: _A, A2: _A, A3: _A, A4: _A,
+  B1: _B1,
+  B2: _B234, B3: _B234, B4: _B234,
+  C1: _C, C2: _C, C3: _C, C4: _C,
+  D1: _D123, D2: _D123, D3: _D123,
+  D4: _D4,
+};
+
+// ===== 種別スタイル =====
+const GOMI_STYLES = {
+  '燃えるごみ':  { bg: '#E6F1FB', color: '#0C447C', icon: '🔥' },
+  '燃えないごみ': { bg: '#FAEEDA', color: '#633806', icon: '🗑️' },
+  '資源ごみ':    { bg: '#EAF3DE', color: '#27500A', icon: '♻️' },
+  '粗大ごみ':    { bg: '#FAECE7', color: '#712B13', icon: '🪑' },
+  'ペットボトル': { bg: '#EDE8FB', color: '#3C3489', icon: '🍶' },
+  '古紙・古布':  { bg: '#FBF0E8', color: '#633806', icon: '📰' },
+};
+const DEFAULT_STYLE = { bg: '#f0f0f0', color: '#333', icon: '🗂️' };
+
+const WEEKDAY_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
+
+// ===== 状態 =====
+let currentDate = new Date();
+currentDate.setHours(0, 0, 0, 0);
+let currentArea = localStorage.getItem('selectedArea') || 'A1';
+
+// ===== 第N週を計算（その曜日が月内で何番目か）=====
+function getNthWeek(date) {
+  return Math.ceil(date.getDate() / 7);
+}
+
+// ===== 収集があるか判定 =====
+function getCollections(area, date) {
+  const schedule = SCHEDULES[area] || [];
+  const weekday = date.getDay();
+  const nth = getNthWeek(date);
+  return schedule.filter(s => {
+    if (!s.weekdays.includes(weekday)) return false;
+    if (s.nthWeek.length === 0) return true;
+    return s.nthWeek.includes(nth);
+  });
+}
+
+// ===== UI更新 =====
+function formatDate(date) {
+  const y = date.getFullYear();
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  return `${y}年${m}月${d}日`;
+}
+
+function render() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const isToday = currentDate.getTime() === today.getTime();
+  const isPast = currentDate < today;
+
+  // 日付表示
+  const dateDisplay = document.getElementById('dateDisplay');
+  document.getElementById('dateMain').textContent = formatDate(currentDate);
+  document.getElementById('dateWeekday').textContent =
+    WEEKDAY_NAMES[currentDate.getDay()] + '曜日' + (isToday ? '（今日）' : '');
+  dateDisplay.className = 'date-display' +
+    (isToday ? ' is-today' : '') + (isPast ? ' is-past' : '');
+
+  // ごみ一覧
+  const list = document.getElementById('gomiList');
+  const collections = getCollections(currentArea, currentDate);
+  if (collections.length === 0) {
+    list.innerHTML = `<div class="empty-msg"><span class="big">✅</span>この日は収集がありません</div>`;
+  } else {
+    list.innerHTML = collections.map(c => {
+      const s = GOMI_STYLES[c.type] || DEFAULT_STYLE;
+      return `<div class="gomi-card" style="background:${s.bg};color:${s.color}">
+        <span class="icon">${s.icon}</span><span>${c.type}</span>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ===== 初期化 =====
+function init() {
+  const sel = document.getElementById('areaSelect');
+  Object.entries(AREAS).forEach(([code, name]) => {
+    const opt = document.createElement('option');
+    opt.value = code;
+    opt.textContent = `${code}：${name}`;
+    sel.appendChild(opt);
+  });
+  sel.value = currentArea;
+
+  sel.addEventListener('change', () => {
+    currentArea = sel.value;
+    localStorage.setItem('selectedArea', currentArea);
+    render();
+  });
+
+  document.getElementById('prevBtn').addEventListener('click', () => {
+    currentDate.setDate(currentDate.getDate() - 1);
+    render();
+  });
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    currentDate.setDate(currentDate.getDate() + 1);
+    render();
+  });
+  document.getElementById('todayBtn').addEventListener('click', () => {
+    currentDate = new Date();
+    currentDate.setHours(0, 0, 0, 0);
+    render();
+  });
+
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
